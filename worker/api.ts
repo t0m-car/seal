@@ -3,29 +3,61 @@ import { z } from "zod";
 import { consumeOpening, insertSecret, readMeta } from "./db";
 
 const MAX_CIPHERTEXT_LENGTH = 262_144;
-const MAX_BODY_LENGTH = 300_000;
-const BASE64 = /^[A-Za-z0-9+/=_-]+$/;
+const MAX_BODY_BYTES = 300_000;
 const SECRET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-const iv = z.string().min(1).max(64).regex(BASE64);
-const ciphertext = z.string().min(1).max(MAX_CIPHERTEXT_LENGTH).regex(BASE64);
 const expirationHours = z.number().int().min(1).max(168);
 const openings = z.number().int().min(1).max(10);
 
+// v1 only accepts what can decrypt: base64url without padding, a 12-byte IV
+// (16 chars) and at least the 16-byte GCM tag (22 chars).
+const BASE64URL = /^[A-Za-z0-9_-]+$/;
 const createV1 = z.object({
-  iv,
-  ciphertext,
+  iv: z.string().regex(/^[A-Za-z0-9_-]{16}$/, "must be 12 bytes, base64url without padding"),
+  ciphertext: z
+    .string()
+    .min(22, "must include the 16-byte GCM tag")
+    .max(MAX_CIPHERTEXT_LENGTH)
+    .regex(BASE64URL, "must be base64url without padding")
+    .refine((s) => s.length % 4 !== 1, "is not valid base64url"),
   expirationHours: expirationHours.default(24),
   openings: openings.default(1),
-});
+}).strict();
 
-// Shape used by the web app before v1; kept for existing clients.
+// Shape used by the web app before v1, validated as loosely as before; kept
+// for existing clients.
+const BASE64 = /^[A-Za-z0-9+/=_-]+$/;
 const createLegacy = z.object({
-  iv,
-  ciphertext,
+  iv: z.string().min(1).max(64).regex(BASE64),
+  ciphertext: z.string().min(1).max(MAX_CIPHERTEXT_LENGTH).regex(BASE64),
   expirationHours,
   nbOpenings: openings,
 });
+
+// Reads the body without ever holding more than the cap; null when over it.
+async function readBodyCapped(request: Request): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 type Version = "v1" | "legacy";
 
@@ -104,17 +136,17 @@ async function create(
   version: Version,
 ): Promise<Response> {
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_BODY_LENGTH) {
+  if (declared > MAX_BODY_BYTES) {
     return json({ error: "Payload too large" }, 413);
   }
 
-  let raw: string;
+  let raw: string | null;
   try {
-    raw = await request.text();
+    raw = await readBodyCapped(request);
   } catch {
     return json({ error: "Invalid body" }, 400);
   }
-  if (raw.length > MAX_BODY_LENGTH) {
+  if (raw === null) {
     return json({ error: "Payload too large" }, 413);
   }
 

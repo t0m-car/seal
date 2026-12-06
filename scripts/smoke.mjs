@@ -36,13 +36,13 @@ function check(name, ok, detail = "") {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function retry429(fn) {
-  for (;;) {
+  for (let waits = 0; ; waits++) {
     try {
       const result = await fn();
       if (result instanceof Response && result.status === 429) throw new Error("HTTP 429");
       return result;
     } catch (e) {
-      if (!String(e.message).includes("429")) throw e;
+      if (!String(e.message).includes("429") || waits >= 3) throw e;
       console.log("     rate limited, waiting 61 s");
       await sleep(61_000);
     }
@@ -82,6 +82,8 @@ for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
   check("nonce changes per request", a.nonce !== b.nonce);
   const reveal = await page("/s/abcdefghijk");
   check("reveal page is the reveal UI", reveal.body.includes("sealed secret"));
+  const segment = await page("/s/__next.s.txt", { html: false });
+  check("/s segment file is not the reveal page", !segment.body.includes("<html"), `${segment.res.status}`);
   const missing = await page("/does-not-exist");
   check("unknown page -> 404 html", missing.res.status === 404 && missing.unsigned.length === 0, `${missing.res.status}`);
   const llms = await page("/llms.txt", { html: false });
@@ -90,6 +92,32 @@ for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
   check("examples/seal.mjs served", ex.res.status === 200 && ex.body.includes("createSecret"));
   const headersFile = await fetch(`${BASE}/_headers`, { headers: UA });
   check("_headers file not served", headersFile.status === 404, `${headersFile.status}`);
+}
+
+// ---- concurrent opens: exactly one wins (first API calls: full rate-limit budget)
+{
+  const link = await retry429(() => createSecret("race", { base: BASE }));
+  const id = new URL(link).pathname.split("/").pop();
+  const results = await Promise.all(
+    Array.from({ length: 5 }, () => fetch(`${BASE}/api/v1/secrets/${id}/open`, { method: "POST", headers: UA }).then((r) => r.status)),
+  );
+  const wins = results.filter((s) => s === 200).length;
+  const lost = results.filter((s) => s === 410).length;
+  check("5 concurrent opens -> one 200, four 410", wins === 1 && lost === 4, results.join(","));
+}
+
+// ---- a truncated key is refused before any opening is spent
+{
+  const link = await retry429(() => createSecret("truncated", { base: BASE }));
+  let refused = false;
+  try {
+    await openSecret(link.slice(0, -5));
+  } catch (e) {
+    refused = String(e.message).includes("truncated");
+  }
+  const id = new URL(link).pathname.split("/").pop();
+  const meta = await api(`/api/v1/secrets/${id}`);
+  check("truncated key refused, opening kept", refused && meta.status === 200 && (await meta.json()).openings === 1);
 }
 
 // ---- v1 round trip with the Node reference client
@@ -120,17 +148,6 @@ for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
   }
   check("wrong passphrase fails", wrongFailed);
   check("right passphrase decrypts", (await retry429(() => openSecret(link, { passphrase: "correct horse" }))) === "with passphrase");
-}
-
-// ---- concurrent opens: exactly one wins
-{
-  const link = await retry429(() => createSecret("race", { base: BASE }));
-  const id = new URL(link).pathname.split("/").pop();
-  const results = await Promise.all(
-    Array.from({ length: 5 }, () => fetch(`${BASE}/api/v1/secrets/${id}/open`, { method: "POST", headers: UA }).then((r) => r.status)),
-  );
-  const wins = results.filter((s) => s === 200).length;
-  check("5 concurrent opens -> exactly one 200", wins === 1 && results.every((s) => s === 200 || s === 410 || s === 429), results.join(","));
 }
 
 // ---- legacy routes + the web app's crypto module (create like the old web app)
@@ -184,10 +201,29 @@ try {
   check("v1 empty payload -> 400 with issues", empty.status === 400 && Array.isArray(emptyBody.issues), JSON.stringify(emptyBody));
   const badJson = await postJson("/api/v1/secrets", "{nope");
   check("invalid JSON -> 400", badJson.status === 400, `${badJson.status}`);
-  const tooMany = await postJson("/api/v1/secrets", { iv: "aaaa", ciphertext: "bbbb", openings: 11 });
+  const validIv = "A".repeat(16);
+  const validCt = "B".repeat(24);
+  const tooMany = await postJson("/api/v1/secrets", { iv: validIv, ciphertext: validCt, openings: 11 });
   check("openings 11 -> 400", tooMany.status === 400, `${tooMany.status}`);
-  const huge = await postJson("/api/v1/secrets", { iv: "aaaa", ciphertext: "a".repeat(300_001) });
+  const typo = await postJson("/api/v1/secrets", { iv: validIv, ciphertext: validCt, nbOpenings: 2 });
+  check("v1 unknown field -> 400", typo.status === 400, `${typo.status}`);
+  const shortIv = await postJson("/api/v1/secrets", { iv: "AAAA", ciphertext: validCt });
+  check("v1 IV that is not 12 bytes -> 400", shortIv.status === 400, `${shortIv.status}`);
+  const noTag = await postJson("/api/v1/secrets", { iv: validIv, ciphertext: "BBBB" });
+  check("v1 ciphertext shorter than the GCM tag -> 400", noTag.status === 400, `${noTag.status}`);
+  const huge = await postJson("/api/v1/secrets", { iv: validIv, ciphertext: "a".repeat(300_001) });
   check("oversized body -> 413", huge.status === 413, `${huge.status}`);
+  const chunks = () =>
+    new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < 40; i++) controller.enqueue(new TextEncoder().encode("x".repeat(10_000)));
+        controller.close();
+      },
+    });
+  const chunked = await retry429(() =>
+    fetch(`${BASE}/api/v1/secrets`, { method: "POST", headers: { ...UA, "content-type": "application/json" }, body: chunks(), duplex: "half" }),
+  );
+  check("oversized body without Content-Length -> 413", chunked.status === 413, `${chunked.status}`);
   const unknown = await api("/api/v1/secrets/doesNotExist1");
   check("unknown id -> 404", unknown.status === 404, `${unknown.status}`);
   const badId = await api("/api/v1/secrets/bad!id/open", { method: "POST" });

@@ -84,6 +84,10 @@ function readSkipDrama(): boolean {
   }
 }
 
+// A 32-byte key in base64url without padding. A truncated key is caught here,
+// before an opening is spent on a secret that could not be decrypted.
+const LINK_KEY = /^[A-Za-z0-9_-]{43}$/;
+
 // Reveal links are /s/<id>; one static page serves them all.
 function idFromPath(pathname: string): string | null {
   const match = pathname.match(/^\/s\/([A-Za-z0-9_-]+)\/?$/);
@@ -120,7 +124,7 @@ export function RevealSecret() {
       return;
     }
     const info = parseFragment(window.location.hash);
-    if (!info) {
+    if (!info || !LINK_KEY.test(info.keyB64)) {
       setState({ kind: "missing-fragment" });
       return;
     }

@@ -23,7 +23,7 @@ design still requires.
 | Expiration timestamp | yes | Auto-purge logic |
 | Openings remaining | yes | Burn-on-read counter |
 | Approximate plaintext size | inferable from ciphertext length | unavoidable |
-| Client IP | not stored | Rate-limit key at the edge; never written to the database or the logs |
+| Client IP | not stored by seal | Rate-limit key at the edge; never written to the database or the Worker's logs (Cloudflare's own analytics still see it) |
 
 ## What the server cannot learn
 

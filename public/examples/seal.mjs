@@ -55,9 +55,12 @@ export async function createSecret(text, { hours = 24, openings = 1, passphrase,
 
 export async function openSecret(link, { passphrase } = {}) {
   const { origin, pathname, hash } = new URL(link);
-  const id = pathname.split("/").pop();
+  const id = pathname.split("/").filter(Boolean).pop();
   const fragment = hash.slice(1);
   const needsPassphrase = fragment.endsWith(".p");
+  const keyText = needsPassphrase ? fragment.slice(0, -2) : fragment;
+  // Checked before opening: a truncated link would otherwise burn the secret.
+  if (!/^[A-Za-z0-9_-]{43}$/.test(keyText)) throw new Error("seal: the key after # is missing or truncated");
   if (needsPassphrase && !passphrase) throw new Error("seal: this link needs a passphrase");
 
   // Opening consumes one of the secret's openings, even if decryption fails later.
@@ -66,7 +69,7 @@ export async function openSecret(link, { passphrase } = {}) {
   if (!res.ok) throw new Error(`seal: HTTP ${res.status} ${await res.text()}`);
   const { iv, ciphertext } = await res.json();
 
-  const linkKey = unb64url(needsPassphrase ? fragment.slice(0, -2) : fragment);
+  const linkKey = unb64url(keyText);
   const key = await aesKey(linkKey, needsPassphrase ? passphrase : undefined, "decrypt");
   const plaintext = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: unb64url(iv) }, key, unb64url(ciphertext));

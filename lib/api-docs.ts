@@ -23,6 +23,7 @@ Base URL: ${site}
     node seal.mjs create "the secret"     ->  prints the link
     node seal.mjs open "<link>"           ->  prints the secret
   - Python 3.9+ (pip install cryptography): ${site}/examples/seal.py (same commands)
+  - Both default to https://ots.nodeo.be; set SEAL_URL=${site} to use this instance.
 - Never send the plaintext or the key to the API. Encrypt locally, send only iv + ciphertext.
 - To keep the secret out of the conversation, read it from a file or the clipboard: pbpaste | node seal.mjs create
 - Give the user the full link, including everything after "#".
@@ -45,13 +46,14 @@ Send the passphrase through another channel than the link.
 ## Open a secret
 
 1. Link ${site}/s/<id>#<fragment>: id from the path, link key = b64url-decode(fragment without a trailing ".p").
+   Check the key is 43 characters (32 bytes) before step 2: a truncated link would burn the secret for nothing.
 2. POST ${site}/api/v1/secrets/<id>/open (no body)
    200: {"iv": "...", "ciphertext": "..."}. 410: already opened, expired or unknown.
    This uses up one opening, even if decryption fails afterwards.
 3. secret = AES-256-GCM decrypt(key, iv, ciphertext)
 
 Status without using an opening: GET ${site}/api/v1/secrets/<id>
-200 {"openings": n, "expiresAt": "..."}, 404 unknown, 410 gone.
+200 {"openings": n, "expiresAt": "..."}, 404 unknown or fully opened (the row is deleted), 410 expired.
 
 ## Errors and limits
 

@@ -13,6 +13,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -74,11 +75,15 @@ def open_secret(link: str, passphrase=None) -> str:
     secret_id = parts.path.rstrip("/").split("/")[-1]
     fragment = parts.fragment
     needs_passphrase = fragment.endswith(".p")
+    key_text = fragment[:-2] if needs_passphrase else fragment
+    # Checked before opening: a truncated link would otherwise burn the secret.
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", key_text):
+        raise SystemExit("seal: the key after # is missing or truncated")
     if needs_passphrase and not passphrase:
         raise SystemExit("seal: this link needs a passphrase")
     # Opening consumes one of the secret's openings, even if decryption fails later.
     sealed = post(f"{parts.scheme}://{parts.netloc}/api/v1/secrets/{secret_id}/open")
-    link_key = unb64url(fragment[:-2] if needs_passphrase else fragment)
+    link_key = unb64url(key_text)
     key = aes_key(link_key, passphrase if needs_passphrase else None)
     return AESGCM(key).decrypt(unb64url(sealed["iv"]), unb64url(sealed["ciphertext"]), None).decode()
 

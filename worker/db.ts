@@ -60,30 +60,24 @@ export async function readMeta(
   };
 }
 
-// One statement checks, decrements and reads: D1 runs writes one at a time,
-// so two concurrent opens can never share the same opening.
+// One statement checks, decrements and reads, so two concurrent opens can
+// never share an opening. The batch is one transaction: the row of the last
+// opening is deleted in the same commit as the decrement.
 export async function consumeOpening(
   db: D1Database,
   id: string,
   now = Date.now(),
 ): Promise<{ iv: string; ciphertext: string } | null> {
-  const row = await db
-    .prepare(
-      "UPDATE secrets SET openings = openings - 1 WHERE id = ?1 AND expires_at > ?2 AND openings > 0 RETURNING iv, ciphertext, openings",
-    )
-    .bind(id, now)
-    .first<{ iv: string; ciphertext: string; openings: number }>();
-  if (!row) return null;
-  if (row.openings === 0) {
-    // A failed delete is harmless: a row at 0 openings can no longer be read,
-    // and the hourly purge removes it.
-    await db
-      .prepare("DELETE FROM secrets WHERE id = ?1 AND openings <= 0")
-      .bind(id)
-      .run()
-      .catch((e: unknown) => console.error("[seal:open] delete failed", String(e)));
-  }
-  return { iv: row.iv, ciphertext: row.ciphertext };
+  const [opened] = await db.batch<{ iv: string; ciphertext: string }>([
+    db
+      .prepare(
+        "UPDATE secrets SET openings = openings - 1 WHERE id = ?1 AND expires_at > ?2 AND openings > 0 RETURNING iv, ciphertext",
+      )
+      .bind(id, now),
+    db.prepare("DELETE FROM secrets WHERE id = ?1 AND openings <= 0").bind(id),
+  ]);
+  const row = opened.results[0];
+  return row ? { iv: row.iv, ciphertext: row.ciphertext } : null;
 }
 
 export async function purgeExpired(

@@ -3,8 +3,9 @@ import { purgeExpired } from "./db";
 import { serveAsset, withSecurityHeaders } from "./html";
 
 // Every reveal link (/s/<id>) is served by the single static /s page; the page
-// reads the id from the path and the key from the fragment.
-const REVEAL_PATH = /^\/s\/[^/]+\/?$/;
+// reads the id from the path and the key from the fragment. Next's own segment
+// files (/s/__next.*) stay plain assets.
+const REVEAL_PATH = /^\/s\/(?!__next\.)[^/]+\/?$/;
 
 export default {
   async fetch(request, env): Promise<Response> {

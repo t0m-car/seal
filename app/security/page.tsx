@@ -165,7 +165,8 @@ function CompareBlock() {
           </li>
           <li>
             Standard request metadata (IP, user agent); the IP is used for
-            rate limiting and never written to the database or the logs
+            rate limiting and never written to the database or the
+            Worker&apos;s logs
           </li>
         </ul>
       </div>

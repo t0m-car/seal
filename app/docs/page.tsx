@@ -86,7 +86,7 @@ export default function DocsPage() {
             what="Status, without using an opening."
           >
             {`200 { "openings": 1, "expiresAt": "2026-12-07T14:00:00.000Z" }
-404 unknown · 410 opened or expired`}
+404 unknown or fully opened · 410 expired`}
           </Endpoint>
           <Endpoint
             method="POST"
