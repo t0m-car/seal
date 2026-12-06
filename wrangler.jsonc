@@ -27,6 +27,10 @@
       "simple": { "limit": 20, "period": 60 }
     }
   ],
+  "routes": [
+    { "pattern": "ots.nodeo.be", "custom_domain": true },
+    { "pattern": "ots.tomca.be", "custom_domain": true }
+  ],
   "triggers": { "crons": ["0 * * * *"] },
   // Only the Worker's own console.error lines are kept: no per-request log
   // with client IPs.
