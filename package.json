@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "next dev",
-    "dev:api": "wrangler dev --port 8787",
+    "dev:api": "wrangler dev --port 8787 --infer-origin-from-routes=false",
     "build": "next build",
-    "preview": "next build && wrangler d1 migrations apply seal --local && wrangler dev",
+    "preview": "next build && wrangler d1 migrations apply seal --local && wrangler dev --infer-origin-from-routes=false",
     "deploy": "next build && wrangler d1 migrations apply seal --remote && wrangler deploy",
     "lint": "eslint",
     "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
