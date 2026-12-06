@@ -170,7 +170,8 @@ export function RevealSecret() {
     const dramaMs = skipDrama ? 200 : 800;
 
     // Phase 1: fetch ciphertext. A failure here usually means no opening was
-    // consumed (unless the connection dropped after the server answered).
+    // consumed, but if the connection dropped after the server committed it,
+    // the outcome is unknown.
     let payload: { iv: string; ciphertext: string };
     try {
       const res = await fetch(`/api/v1/secrets/${idRef.current}/open`, {
