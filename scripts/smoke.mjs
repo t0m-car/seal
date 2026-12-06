@@ -96,11 +96,17 @@ for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
 
 // ---- concurrent opens: exactly one wins (first API calls: full rate-limit budget)
 {
-  const link = await retry429(() => createSecret("race", { base: BASE }));
-  const id = new URL(link).pathname.split("/").pop();
-  const results = await Promise.all(
-    Array.from({ length: 5 }, () => fetch(`${BASE}/api/v1/secrets/${id}/open`, { method: "POST", headers: UA }).then((r) => r.status)),
-  );
+  let results = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const link = await retry429(() => createSecret("race", { base: BASE }));
+    const id = new URL(link).pathname.split("/").pop();
+    results = await Promise.all(
+      Array.from({ length: 5 }, () => fetch(`${BASE}/api/v1/secrets/${id}/open`, { method: "POST", headers: UA }).then((r) => r.status)),
+    );
+    if (!results.includes(429)) break;
+    console.log("     race hit the rate limit, waiting 61 s for a fresh budget");
+    await sleep(61_000);
+  }
   const wins = results.filter((s) => s === 200).length;
   const lost = results.filter((s) => s === 410).length;
   check("5 concurrent opens -> one 200, four 410", wins === 1 && lost === 4, results.join(","));
@@ -184,11 +190,11 @@ for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
 // ---- Python reference client, both directions
 try {
   const env = { ...process.env, SEAL_URL: BASE };
-  const pyLink = await retry429(async () => execFileSync("python3", [PY, "create", "from python", "--hours", "1"], { env, encoding: "utf8" }).trim());
+  const pyLink = await retry429(async () => execFileSync("python3", [PY, "create", "from python", "--hours", "1"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim());
   check("python create -> link", pyLink.includes("/s/") && pyLink.includes("#"), pyLink);
   check("python secret opens in node", (await retry429(() => openSecret(pyLink))) === "from python");
   const jsLink = await retry429(() => createSecret("from node", { base: BASE, passphrase: "pp" }));
-  const out = execFileSync("python3", [PY, "open", jsLink, "--passphrase", "pp"], { env, encoding: "utf8" });
+  const out = await retry429(async () => execFileSync("python3", [PY, "open", jsLink, "--passphrase", "pp"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
   check("node secret opens in python (passphrase)", out === "from node", out);
 } catch (e) {
   check("python reference client", false, String(e.message).split("\n")[0]);
