@@ -16,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "seal",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "75a58552-5a6b-4d67-ba21-75a986fd5bc1",
       "migrations_dir": "migrations"
     }
   ],
