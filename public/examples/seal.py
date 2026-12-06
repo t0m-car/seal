@@ -81,6 +81,8 @@ def open_secret(link: str, passphrase=None) -> str:
         raise SystemExit("seal: the key after # is missing or truncated")
     if needs_passphrase and not passphrase:
         raise SystemExit("seal: this link needs a passphrase")
+    if passphrase and not needs_passphrase:
+        raise SystemExit('seal: passphrase given but the link has no ".p" ending; check the link')
     # Opening consumes one of the secret's openings, even if decryption fails later.
     sealed = post(f"{parts.scheme}://{parts.netloc}/api/v1/secrets/{secret_id}/open")
     link_key = unb64url(key_text)

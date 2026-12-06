@@ -62,6 +62,7 @@ export async function openSecret(link, { passphrase } = {}) {
   // Checked before opening: a truncated link would otherwise burn the secret.
   if (!/^[A-Za-z0-9_-]{43}$/.test(keyText)) throw new Error("seal: the key after # is missing or truncated");
   if (needsPassphrase && !passphrase) throw new Error("seal: this link needs a passphrase");
+  if (!needsPassphrase && passphrase) throw new Error('seal: passphrase given but the link has no ".p" ending; check the link');
 
   // Opening consumes one of the secret's openings, even if decryption fails later.
   const res = await fetch(`${origin}/api/v1/secrets/${id}/open`, { method: "POST", headers: HEADERS });
@@ -104,7 +105,15 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+function isMain() {
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false; // imported, or no script file (stdin, REPL)
+  }
+}
+
+if (isMain()) {
   main(process.argv.slice(2)).catch((e) => {
     console.error(e.message);
     process.exit(1);

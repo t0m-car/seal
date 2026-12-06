@@ -53,12 +53,12 @@ Send the passphrase through another channel than the link.
 3. secret = AES-256-GCM decrypt(key, iv, ciphertext)
 
 Status without using an opening: GET ${site}/api/v1/secrets/<id>
-200 {"openings": n, "expiresAt": "..."}, 404 unknown or fully opened (the row is deleted), 410 expired.
+200 {"openings": n, "expiresAt": "..."}, 404 unknown or fully opened (the row is deleted), 410 expired (404 once purged, within the hour).
 
 ## Errors and limits
 
 - 400 invalid JSON or payload ("issues" says what is wrong), 413 body over 300 KB, 429 too many requests (20 per minute per IP, retry after 60 s), 500 server error.
-- ciphertext up to 262,144 characters (a secret of about 190 KB).
+- ciphertext up to 262,144 characters (a secret of about 190 KB), 400 above.
 - Send a User-Agent header.
 
 ## More

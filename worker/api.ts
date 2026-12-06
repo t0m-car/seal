@@ -24,12 +24,11 @@ const createV1 = z.object({
   openings: openings.default(1),
 }).strict();
 
-// Shape used by the web app before v1, validated as loosely as before; kept
-// for existing clients.
-const BASE64 = /^[A-Za-z0-9+/=_-]+$/;
+// Shape used by the web app before v1, with exactly the old checks; kept for
+// existing clients.
 const createLegacy = z.object({
-  iv: z.string().min(1).max(64).regex(BASE64),
-  ciphertext: z.string().min(1).max(MAX_CIPHERTEXT_LENGTH).regex(BASE64),
+  iv: z.string().min(1).max(64),
+  ciphertext: z.string().min(1).max(MAX_CIPHERTEXT_LENGTH),
   expirationHours,
   nbOpenings: openings,
 });

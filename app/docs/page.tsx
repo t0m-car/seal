@@ -86,7 +86,7 @@ export default function DocsPage() {
             what="Status, without using an opening."
           >
             {`200 { "openings": 1, "expiresAt": "2026-12-07T14:00:00.000Z" }
-404 unknown or fully opened · 410 expired`}
+404 unknown or fully opened · 410 expired (404 once purged, within the hour)`}
           </Endpoint>
           <Endpoint
             method="POST"
@@ -137,7 +137,7 @@ export default function DocsPage() {
             <li>20 requests per minute per IP, then 429 (retry after 60 s)</li>
             <li>
               ciphertext up to 262,144 characters, a secret of about 190 KB
-              (413 above)
+              (400 above); request body up to 300 KB (413 above)
             </li>
             <li>
               400 for an invalid payload: the{" "}

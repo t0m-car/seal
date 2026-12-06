@@ -126,6 +126,20 @@ for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
   check("truncated key refused, opening kept", refused && meta.status === 200 && (await meta.json()).openings === 1);
 }
 
+// ---- a passphrase given for a link without ".p" is refused before opening
+{
+  const link = await retry429(() => createSecret("no marker", { base: BASE }));
+  let refused = false;
+  try {
+    await openSecret(link, { passphrase: "pw" });
+  } catch (e) {
+    refused = String(e.message).includes(".p");
+  }
+  const id = new URL(link).pathname.split("/").pop();
+  const meta = await api(`/api/v1/secrets/${id}`);
+  check("passphrase without .p refused, opening kept", refused && meta.status === 200);
+}
+
 // ---- v1 round trip with the Node reference client
 {
   const text = `smoke ${Date.now()} · ünïcödé ✓`;
