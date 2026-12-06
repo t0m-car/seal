@@ -1,0 +1,46 @@
+import { handleApi } from "./api";
+import { purgeExpired } from "./db";
+import { serveAsset, withSecurityHeaders } from "./html";
+
+// Every reveal link (/s/<id>) is served by the single static /s page; the page
+// reads the id from the path and the key from the fragment. Next's own segment
+// files (/s/__next.*) stay plain assets.
+const REVEAL_PATH = /^\/s\/(?!__next\.)[^/]+\/?$/;
+
+export default {
+  async fetch(request, env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      return withSecurityHeaders(await handleApi(request, env, url));
+    }
+
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return withSecurityHeaders(
+        new Response("Method not allowed", {
+          status: 405,
+          headers: { allow: "GET, HEAD" },
+        }),
+      );
+    }
+
+    const target = REVEAL_PATH.test(url.pathname) ? new URL("/s", url) : url;
+    // No conditional requests: a 304 would reuse cached HTML whose nonce no
+    // longer matches the new Content-Security-Policy header.
+    const headers = new Headers(request.headers);
+    headers.delete("if-none-match");
+    headers.delete("if-modified-since");
+    const response = await env.ASSETS.fetch(
+      new Request(target, { method: request.method, headers }),
+    );
+    return serveAsset(response);
+  },
+
+  async scheduled(_controller, env, ctx): Promise<void> {
+    ctx.waitUntil(
+      purgeExpired(env.DB).then((count) => {
+        if (count > 0) console.log(`[seal:cleanup] purged ${count}`);
+      }),
+    );
+  },
+} satisfies ExportedHandler<Env>;

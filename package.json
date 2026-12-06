@@ -8,26 +8,23 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:api": "wrangler dev --port 8787 --infer-origin-from-routes=false",
     "build": "next build",
-    "start": "next start",
+    "preview": "next build && wrangler d1 migrations apply seal --local && wrangler dev --infer-origin-from-routes=false",
+    "deploy": "next build && wrangler d1 migrations apply seal --remote && wrangler deploy",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
-    "db:push": "prisma db push",
-    "db:generate": "prisma generate",
-    "postinstall": "prisma generate"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
+    "types": "wrangler types worker/worker-configuration.d.ts",
+    "smoke": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
     "@hookform/resolvers": "^5.4.0",
-    "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
-    "@t3-oss/env-nextjs": "^0.13.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
     "next": "16.2.6",
     "next-themes": "^0.4.6",
-    "pg": "^8.21.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.76.0",
@@ -40,13 +37,12 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
-    "@types/pg": "^8.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.6",
-    "prisma": "^7.8.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.165.0"
   }
 }

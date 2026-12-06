@@ -23,7 +23,7 @@ design still requires.
 | Expiration timestamp | yes | Auto-purge logic |
 | Openings remaining | yes | Burn-on-read counter |
 | Approximate plaintext size | inferable from ciphertext length | unavoidable |
-| Client IP | in-memory only | Rate limiting; never written to DB |
+| Client IP | not stored by seal | Rate-limit key at the edge; never written to the database or the Worker's logs (Cloudflare's own analytics still see it) |
 
 ## What the server cannot learn
 
@@ -38,7 +38,8 @@ design still requires.
 The cryptographic guarantees rely on:
 
 1. The JavaScript served to your browser matches the open-source code.
-   Self-host or audit the bundle for the highest assurance.
+   Self-host or audit the bundle for the highest assurance. The public
+   instance runs on Cloudflare (Workers + D1), which serves that code.
 2. The browser's Web Crypto API implementation is not compromised.
 3. The recipient's device is not compromised.
 4. You share the URL through a channel the attacker does not control. If you
@@ -54,8 +55,15 @@ The cryptographic guarantees rely on:
 - **JavaScript required** to decrypt.
 - **Metadata leakage**: an observer with database access learns when secrets
   were created, when they expire, and roughly how large the plaintext was.
-- **In-memory rate limiting** is per-process, not global. For multi-instance
-  deployments, replace `lib/ratelimit.ts` with Upstash Redis or similar.
+- **Rate limiting is per Cloudflare location** and approximate (Workers rate
+  limiting binding): it slows abuse down, it does not guarantee an exact cap.
+- **Database history**: D1 keeps a point-in-time history (7 days on the free
+  plan, 30 on paid) that cannot be turned off. A burned or expired secret's
+  ciphertext stays in that history for that long. It is unreadable without
+  the link, and only the account owner can restore it.
+- **API clients** do their own encryption. Anything typed into an AI chat is
+  visible to the AI provider: have an agent read secrets from a file or the
+  clipboard rather than from the conversation.
 
 ## Reporting vulnerabilities
 

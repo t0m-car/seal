@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Threat model and what the server can and cannot see.",
 };
 
-const REVIEW_DATE = "2026-05-23";
+const REVIEW_DATE = "2026-12-06";
 
 export default function SecurityPage() {
   return (
@@ -164,8 +164,9 @@ function CompareBlock() {
             passphrase or its parameters
           </li>
           <li>
-            Standard request metadata (IP, user agent, log entry); IP is
-            used in-memory for rate limiting and never persisted
+            Standard request metadata (IP, user agent); the IP is used for
+            rate limiting and never written to the database or the
+            Worker&apos;s logs
           </li>
         </ul>
       </div>
@@ -340,7 +341,7 @@ function FlowDiagram() {
             fontFamily="var(--font-sans)"
             fontSize="13"
           >
-            postgres
+            database
           </text>
           <text
             x="60"

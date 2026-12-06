@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 
@@ -35,12 +34,11 @@ export const metadata: Metadata = {
 const BUILD_SHA = process.env.NEXT_PUBLIC_BUILD_SHA || "local";
 const VERSION = process.env.NEXT_PUBLIC_VERSION || "0.0.0";
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -48,7 +46,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="bg-background text-foreground flex min-h-full flex-col font-sans">
-        <Providers nonce={nonce}>
+        <Providers>
           <div className="app-shell flex flex-1 flex-col">
             <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-14 px-6 py-12 sm:py-16">
               <Header />
@@ -97,6 +95,12 @@ function Footer() {
               className="hover:text-foreground transition-colors"
             >
               security
+            </Link>
+            <Link
+              href="/docs"
+              className="hover:text-foreground transition-colors"
+            >
+              api
             </Link>
             <a
               href="https://github.com/t0m-car/seal"

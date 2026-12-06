@@ -7,11 +7,6 @@ export const metadata: Metadata = {
   description: "Decrypt a one-time secret in your browser.",
 };
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  return <RevealSecret id={id} />;
+export default function Page() {
+  return <RevealSecret />;
 }
