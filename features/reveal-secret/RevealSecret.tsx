@@ -84,6 +84,12 @@ function readSkipDrama(): boolean {
   }
 }
 
+// Reveal links are /s/<id>; one static page serves them all.
+function idFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/s\/([A-Za-z0-9_-]+)\/?$/);
+  return match ? match[1] : null;
+}
+
 function readRevealCount(): number {
   try {
     const n = Number(localStorage.getItem(REVEAL_COUNT_KEY) ?? "0");
@@ -93,25 +99,32 @@ function readRevealCount(): number {
   }
 }
 
-export function RevealSecret({ id }: { id: string }) {
+export function RevealSecret() {
   const [state, setState] = useState<State>({ kind: "init" });
   const [passphrase, setPassphrase] = useState("");
   const [revealCount, setRevealCount] = useState(0);
   const [skipDrama, setSkipDramaState] = useState(false);
   const hydrated = useRef(false);
+  const idRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (hydrated.current) return;
     hydrated.current = true;
     setRevealCount(readRevealCount());
     setSkipDramaState(readSkipDrama());
+    const id = idFromPath(window.location.pathname);
+    idRef.current = id;
+    if (!id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe path read
+      setState({ kind: "gone" });
+      return;
+    }
     const info = parseFragment(window.location.hash);
     if (!info) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe hash read
       setState({ kind: "missing-fragment" });
       return;
     }
-    fetch(`/api/secret/${id}/meta`)
+    fetch(`/api/v1/secrets/${id}`)
       .then(async (res) => {
         if (res.status === 404 || res.status === 410) {
           setState({ kind: "gone" });
@@ -129,7 +142,7 @@ export function RevealSecret({ id }: { id: string }) {
         devLog("meta", e);
         setState({ kind: "ready", info, meta: null, metaError: true });
       });
-  }, [id]);
+  }, []);
 
   function persistSkipDrama(next: boolean) {
     setSkipDramaState(next);
@@ -155,7 +168,9 @@ export function RevealSecret({ id }: { id: string }) {
     // Phase 1: fetch ciphertext. Failure here = no opening consumed.
     let payload: { iv: string; ciphertext: string };
     try {
-      const res = await fetch(`/api/secret/${id}`, { method: "POST" });
+      const res = await fetch(`/api/v1/secrets/${idRef.current}/open`, {
+        method: "POST",
+      });
       if (res.status === 410) {
         setState({ kind: "gone" });
         return;

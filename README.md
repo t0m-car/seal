@@ -20,7 +20,7 @@ sender                                  server                 recipient
   ├─ build URL: /s/{id}#<key>             │
   └─ share full URL ─────────────────────────────────────────────► │
                                           │                        │
-                                          │ ◄── POST /api/secret/{id}
+                                          │ ◄── POST /api/v1/secrets/{id}/open
                                           │  (atomic decrement)
                                           ├─── { iv, ciphertext } ►│
                                           │                        ├─ decrypt with key
@@ -33,11 +33,25 @@ to servers, so the server has no way to learn it.
 
 See [SECURITY.md](./SECURITY.md) for the full threat model.
 
+## API
+
+Scripts and AI agents can create and open secrets too: same encryption, done
+on their side. The docs are served by the app itself: `/docs` for humans,
+`/llms.txt` for agents, and two reference clients with no setup
+(`public/examples/seal.mjs`, `public/examples/seal.py`).
+
+```bash
+node public/examples/seal.mjs create "my secret"     # prints the link
+node public/examples/seal.mjs open "<link>"          # prints the secret
+```
+
 ## Stack
 
-- Next.js 16 (App Router, Turbopack)
-- TypeScript, Tailwind v4, shadcn/ui (Base UI primitives)
-- Prisma 7 + Postgres (`pg` driver adapter)
+- Next.js 16 static export (App Router), TypeScript, Tailwind v4, shadcn/ui
+- One Cloudflare Worker (`worker/`) serves the pages and the API, sets the
+  security headers and a per-request CSP nonce
+- Cloudflare D1 (SQLite) for the ciphertexts, an hourly Cron Trigger purges
+  expired ones, the Workers rate limiting binding limits each IP
 - Web Crypto API (AES-256-GCM, PBKDF2-SHA256 for passphrases)
 
 ## Run locally
@@ -45,29 +59,31 @@ See [SECURITY.md](./SECURITY.md) for the full threat model.
 ```bash
 git clone https://github.com/t0m-car/seal
 cd seal
-cp .env.example .env
-# edit .env, set DATABASE_URL to a reachable Postgres
 npm install
-npm run db:push   # create the schema in your DB
-npm run dev
+npm run preview   # build, create the local D1 database, serve on http://localhost:8787
+npm run smoke     # end-to-end checks against it (another terminal)
 ```
 
-Open http://localhost:3000.
+For UI work with hot reload, run `npm run dev:api` (Worker on :8787) and
+`npm run dev` (Next on :3000, proxies `/api` to the Worker).
 
 ## Deploy
 
-Any Node 22+ host with a Postgres database. The `Dockerfile` builds a
-standalone image (`NEXT_PUBLIC_SITE_URL` is a build arg, the rest is runtime
-env). Schedule a daily call to `/api/cron/cleanup` with
-`Authorization: Bearer $CRON_SECRET` to purge expired records.
+On Cloudflare, free plan. Once per account:
 
-Environment variables:
+```bash
+npx wrangler d1 create seal --location weur   # put the id in wrangler.jsonc
+```
 
-| Name | Required | What |
-|---|---|---|
-| `DATABASE_URL` | yes | Postgres connection string |
-| `NEXT_PUBLIC_SITE_URL` | prod | Public site origin used for metadata (build time). |
-| `CRON_SECRET` | prod | Bearer token guarding `/api/cron/cleanup` |
+Then each release:
+
+```bash
+npm run deploy    # build, apply D1 migrations, deploy the Worker
+```
+
+`NEXT_PUBLIC_SITE_URL` (default `https://ots.nodeo.be`) sets the origin used in
+metadata and docs at build time. Custom domains are the `routes` of
+`wrangler.jsonc`. `npm run smoke https://your.domain` checks a deployment.
 
 ## Features
 
@@ -75,11 +91,9 @@ Environment variables:
 - **Optional passphrase:** combine URL key with a passphrase via PBKDF2-SHA256 (600k iterations)
 - **Configurable lifetime:** 1 hour to 7 days
 - **Configurable openings:** 1 to 10 reads before the secret self-destructs
-- **Atomic decrement:** no race conditions on the read counter
-- **Auto cleanup:** daily cron purges expired records
-- **In-memory rate limit:** 20 req/min per IP, per process. Fine for a
-  single-instance self-host; on multi-instance or serverless deployments,
-  swap `lib/ratelimit.ts` for Upstash Redis or similar.
+- **Atomic decrement:** one SQL statement checks, decrements and reads
+- **Auto cleanup:** hourly purge of expired records
+- **Rate limit:** 20 API requests per minute per IP
 
 ## Contributing
 

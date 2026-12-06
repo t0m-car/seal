@@ -123,14 +123,14 @@ function CreateForm({
         : urlKey;
       const payload = await encryptText(values.message, encryptionKey);
 
-      const res = await fetch("/api/secret", {
+      const res = await fetch("/api/v1/secrets", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           iv: payload.iv,
           ciphertext: payload.ciphertext,
           expirationHours: values.expirationHours,
-          nbOpenings: values.nbOpenings,
+          openings: values.nbOpenings,
         }),
       });
       if (!res.ok) {

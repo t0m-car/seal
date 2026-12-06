@@ -1,51 +1,39 @@
 import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 import pkg from "./package.json";
 
 function getBuildSha(): string {
-  if (process.env.VERCEL_GIT_COMMIT_SHA) {
-    return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7);
-  }
   try {
-    return execSync("git rev-parse --short HEAD", {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    return execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
   } catch {
     return "local";
   }
 }
 
-const nextConfig: NextConfig = {
-  // Self-contained server in .next/standalone, used by the Dockerfile.
-  output: "standalone",
-  env: {
-    NEXT_PUBLIC_BUILD_SHA: getBuildSha(),
-    NEXT_PUBLIC_VERSION: pkg.version,
-  },
-  // The Content-Security-Policy is set per-request in proxy.ts so it can carry
-  // a unique nonce. The static headers below apply to every response.
-  async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "no-referrer" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
-          },
-          {
-            key: "Strict-Transport-Security",
-            value: "max-age=63072000; includeSubDomains; preload",
-          },
-        ],
-      },
-    ];
-  },
-};
+// Production is a static export served by the Worker in worker/, which also
+// owns the API, the security headers and the CSP nonce. `next dev` cannot run
+// a static export with rewrites, so dev proxies the API to `wrangler dev`.
+export default function config(phase: string): NextConfig {
+  const base: NextConfig = {
+    env: {
+      NEXT_PUBLIC_BUILD_SHA: getBuildSha(),
+      NEXT_PUBLIC_VERSION: pkg.version,
+    },
+  };
 
-export default nextConfig;
+  if (phase !== PHASE_DEVELOPMENT_SERVER) {
+    return { ...base, output: "export" };
+  }
+
+  return {
+    ...base,
+    async rewrites() {
+      return [
+        { source: "/s/:id", destination: "/s" },
+        { source: "/api/:path*", destination: "http://127.0.0.1:8787/api/:path*" },
+      ];
+    },
+  };
+}
