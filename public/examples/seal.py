@@ -104,7 +104,8 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "create":
-        text = args.text if args.text is not None else sys.stdin.read()
+        # `echo` and most pipes add a final newline that is not part of the secret.
+        text = args.text if args.text is not None else sys.stdin.read().removesuffix("\n").removesuffix("\r")
         print(create_secret(text, args.hours, args.openings, args.passphrase))
     else:
         sys.stdout.write(open_secret(args.link, args.passphrase))

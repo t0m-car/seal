@@ -22,12 +22,13 @@ Base URL: ${site}
   - Node 20+, no dependencies: ${site}/examples/seal.mjs
     node seal.mjs create "the secret"     ->  prints the link
     node seal.mjs open "<link>"           ->  prints the secret
+    options: create [--hours 24] [--openings 1] [--passphrase pw], open [--passphrase pw] (needed when the link ends with ".p")
   - Python 3.9+ (pip install cryptography): ${site}/examples/seal.py (same commands)
-  - Both default to https://ots.nodeo.be; set SEAL_URL=${site} to use this instance.
+  - Both talk to https://ots.nodeo.be. Set SEAL_URL only to use another seal server.
 - Never send the plaintext or the key to the API. Encrypt locally, send only iv + ciphertext.
 - To keep the secret out of the conversation, read it from a file or the clipboard: pbpaste | node seal.mjs create
 - Give the user the full link, including everything after "#".
-- Opening a link uses up one opening. Do not open a link just to check it.
+- Opening a link uses up one opening. To check a link without opening it: GET ${site}/api/v1/secrets/<id> (200 = still there, 404/410 = gone).
 
 ## Create a secret
 

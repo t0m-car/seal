@@ -90,7 +90,8 @@ async function main(argv) {
     if (text === undefined) {
       const chunks = [];
       for await (const chunk of process.stdin) chunks.push(chunk);
-      text = Buffer.concat(chunks).toString("utf8");
+      // `echo` and most pipes add a final newline that is not part of the secret.
+      text = Buffer.concat(chunks).toString("utf8").replace(/\r?\n$/, "");
     }
     console.log(await createSecret(text, {
       hours: flags.hours ? Number(flags.hours) : undefined,
