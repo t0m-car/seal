@@ -11,6 +11,7 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+const MIN_PASSPHRASE_LENGTH = 12;
 const BASE = process.env.SEAL_URL ?? "https://ots.nodeo.be";
 const HEADERS = { "content-type": "application/json", "user-agent": "seal-example/1" };
 
@@ -31,6 +32,9 @@ async function aesKey(linkKey, passphrase, usage) {
 }
 
 export async function createSecret(text, { hours = 24, openings = 1, passphrase, base = BASE } = {}) {
+  if (passphrase !== undefined && passphrase.length < MIN_PASSPHRASE_LENGTH) {
+    throw new Error(`seal: the passphrase needs at least ${MIN_PASSPHRASE_LENGTH} characters`);
+  }
   const linkKey = crypto.getRandomValues(new Uint8Array(32));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await aesKey(linkKey, passphrase, "encrypt");

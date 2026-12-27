@@ -17,7 +17,7 @@ import {
 import { EXPIRY_HOURS, formatDuration } from "@/lib/i18n";
 
 const MAX_MESSAGE_LENGTH = 65_536;
-const MIN_PASSWORD_LENGTH = 4;
+const MIN_PASSWORD_LENGTH = 12;
 const MAX_OPENINGS = 10;
 
 type FormError =

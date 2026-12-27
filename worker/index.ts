@@ -8,9 +8,19 @@ import { preferredLang } from "./lang";
 // files (/s/__next.*) stay plain assets.
 const REVEAL_PATH = /^\/s\/(?!__next\.)[^/]+\/?$/;
 
+// `wrangler dev` serves plain HTTP on these.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.protocol === "http:" && !LOCAL_HOSTS.has(url.hostname)) {
+      url.protocol = "https:";
+      return withSecurityHeaders(
+        new Response(null, { status: 308, headers: { location: url.href } }),
+      );
+    }
 
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       return withSecurityHeaders(await handleApi(request, env, url));

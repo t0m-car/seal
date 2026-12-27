@@ -94,7 +94,7 @@ metadata and docs at build time. Custom domains are the `routes` of
 - **Configurable openings:** 1 to 10 reads before the secret self-destructs
 - **Atomic decrement:** one SQL statement checks, decrements and reads
 - **Auto cleanup:** hourly purge of expired records
-- **Rate limit:** 20 API requests per minute per IP
+- **Rate limit:** 20 API requests per minute per IPv4 address or IPv6 /64
 
 ## Contributing
 

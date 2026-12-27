@@ -104,8 +104,9 @@ export default function SecurityPage() {
           opened.
         </li>
         <li>
-          A very weak password can be guessed offline by someone who has both
-          the link and the encrypted text.
+          A weak password can be guessed offline by someone who has the link.
+          That is why it needs at least 12 characters: prefer a few random
+          words.
         </li>
       </ul>
 
@@ -119,8 +120,15 @@ export default function SecurityPage() {
         >
           GitHub repository
         </a>{" "}
-        for non-sensitive problems. For sensitive ones, email the maintainer
-        privately first. We aim to acknowledge within 72 hours.
+        for non-sensitive problems. For sensitive ones,{" "}
+        <a
+          href={`${SOURCE_URL}/security/advisories/new`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          report it privately
+        </a>{" "}
+        first. We aim to acknowledge within 72 hours.
       </p>
       <p>
         Last reviewed on {REVIEW_DATE}.{" "}

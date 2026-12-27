@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { clientKey } from "./client-key";
 import { consumeOpening, insertSecret, readMeta } from "./db";
 
 const MAX_CIPHERTEXT_LENGTH = 262_144;
@@ -81,7 +82,7 @@ export async function handleApi(
   url: URL,
 ): Promise<Response> {
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  const { success } = await env.RATE_LIMITER.limit({ key: ip });
+  const { success } = await env.RATE_LIMITER.limit({ key: clientKey(ip) });
   if (!success) {
     return json({ error: "Too many requests" }, 429, { "retry-after": "60" });
   }
