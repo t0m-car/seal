@@ -88,7 +88,7 @@ async function main(argv) {
   for (let i = 0; i < rest.length; i++) {
     if (rest[i].startsWith("--")) {
       const name = rest[i].slice(2);
-      if (++i >= rest.length || rest[i].startsWith("--")) throw new Error(`seal: --${name} needs a value`);
+      if (++i >= rest.length || /^--(hours|openings|passphrase)$/.test(rest[i])) throw new Error(`seal: --${name} needs a value`);
       flags[name] = rest[i];
     } else args.push(rest[i]);
   }
