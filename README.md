@@ -52,7 +52,7 @@ node public/examples/seal.mjs open "<link>"          # prints the secret
   security headers and a per-request CSP nonce, and picks French or English
   (`lang` cookie, then `Accept-Language`)
 - Cloudflare D1 (SQLite) for the ciphertexts, an hourly Cron Trigger purges
-  expired ones, the Workers rate limiting binding limits each IP
+  expired ones, the Workers rate limiting binding limits each client
 - Web Crypto API (AES-256-GCM, PBKDF2-SHA256 for passphrases)
 
 ## Run locally

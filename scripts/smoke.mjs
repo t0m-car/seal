@@ -108,22 +108,18 @@ for (const path of ["/", "/fr", "/s/abcdefghijk", "/docs", "/security"]) {
   check("_headers file not served", headersFile.status === 404, `${headersFile.status}`);
 }
 
-// ---- plain HTTP is redirected. Locally this sends a public Host header, and
-// only the status and path count: wrangler's dev proxy turns the https:// of
-// Location back into http://.
+// ---- plain HTTP is redirected (locally: a public Host header on the dev server).
+// Port 8080, which Cloudflare also serves, must not survive in the target.
 {
-  const { protocol, host, hostname, port } = new URL(BASE);
-  const publicHost = protocol === "https:" ? host : "ots.example";
+  const { protocol, hostname, port } = new URL(BASE);
+  const publicHost = protocol === "https:" ? hostname : "ots.example";
   const res = await new Promise((resolve, reject) => {
-    http.get({ hostname, port: protocol === "https:" ? 80 : port, path: "/s/abcdefghijk?a=1", headers: { ...UA, host: publicHost } }, (r) => {
+    http.get({ hostname, port: protocol === "https:" ? 8080 : port, path: "/s/abcdefghijk?a=1", headers: { ...UA, host: `${publicHost}:8080` } }, (r) => {
       r.resume();
       resolve(r);
     }).on("error", reject);
   });
-  const target = new URL(res.headers.location ?? "", BASE);
-  check("http -> https redirect, same path",
-    [301, 308].includes(res.statusCode) && target.host === publicHost && target.pathname + target.search === "/s/abcdefghijk?a=1" && (protocol === "http:" || target.protocol === "https:"),
-    `${res.statusCode} ${res.headers.location}`);
+  check("http -> https redirect, same path", [301, 308].includes(res.statusCode) && res.headers.location === `https://${publicHost}/s/abcdefghijk?a=1`, `${res.statusCode} ${res.headers.location}`);
 }
 
 // ---- rate-limit key: IPv4 whole, IPv6 by /64
@@ -147,6 +143,13 @@ for (const [ip, key] of [
     refused = String(e.message).includes("at least 12");
   }
   check("node client refuses an 11-character passphrase", refused);
+  let stderr = "";
+  try {
+    execFileSync("node", [fileURLToPath(new URL("../public/examples/seal.mjs", import.meta.url)), "create", "x", "--passphrase"], { env: { ...process.env, SEAL_URL: BASE }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    stderr = String(e.stderr);
+  }
+  check("node client refuses --passphrase without a value", stderr.includes("needs a value"), stderr);
 }
 
 // ---- concurrent opens: exactly one wins (first API calls: full rate-limit budget)

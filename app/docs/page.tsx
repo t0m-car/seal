@@ -86,8 +86,8 @@ export default function DocsPage() {
         <li>
           Optional passphrase: AES key = PBKDF2-HMAC-SHA256(passphrase, salt =
           link key, 600,000 rounds). The link then ends with <code>.p</code>.
-          Use at least 12 characters, the reference clients refuse less, and
-          send it through another channel.
+          To create, use at least 12 characters (the reference clients refuse
+          less), and send it through another channel.
         </li>
       </ul>
 
@@ -121,7 +121,10 @@ export default function DocsPage() {
           400 for an invalid payload: the <code>issues</code> field says what is
           wrong
         </li>
-        <li>HTTPS only: plain http:// gets a 308 redirect</li>
+        <li>
+          Use https:// URLs: plain http:// gets a 308 redirect, which some
+          clients do not follow on POST
+        </li>
         <li>Send a User-Agent header</li>
       </ul>
       <p>

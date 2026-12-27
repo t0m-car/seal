@@ -17,6 +17,8 @@ export default {
 
     if (url.protocol === "http:" && !LOCAL_HOSTS.has(url.hostname)) {
       url.protocol = "https:";
+      // Cloudflare also answers plain HTTP on 8080 and others, without TLS there.
+      url.port = "";
       return withSecurityHeaders(
         new Response(null, { status: 308, headers: { location: url.href } }),
       );

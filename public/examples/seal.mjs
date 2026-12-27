@@ -32,7 +32,7 @@ async function aesKey(linkKey, passphrase, usage) {
 }
 
 export async function createSecret(text, { hours = 24, openings = 1, passphrase, base = BASE } = {}) {
-  if (passphrase !== undefined && passphrase.length < MIN_PASSPHRASE_LENGTH) {
+  if (passphrase != null && passphrase.length < MIN_PASSPHRASE_LENGTH) {
     throw new Error(`seal: the passphrase needs at least ${MIN_PASSPHRASE_LENGTH} characters`);
   }
   const linkKey = crypto.getRandomValues(new Uint8Array(32));
@@ -86,8 +86,11 @@ async function main(argv) {
   const flags = {};
   const args = [];
   for (let i = 0; i < rest.length; i++) {
-    if (rest[i].startsWith("--")) flags[rest[i].slice(2)] = rest[++i];
-    else args.push(rest[i]);
+    if (rest[i].startsWith("--")) {
+      const name = rest[i].slice(2);
+      if (++i >= rest.length) throw new Error(`seal: --${name} needs a value`);
+      flags[name] = rest[i];
+    } else args.push(rest[i]);
   }
   if (command === "create") {
     let text = args[0];
