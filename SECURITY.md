@@ -52,6 +52,8 @@ The cryptographic guarantees rely on:
   button.
 - **Wrong passphrase consumes an opening.** The server cannot verify a
   passphrase without consuming a read, since it does not know the passphrase.
+  The website keeps the ciphertext in memory, so a mistyped passphrase can be
+  retried on the same page without consuming another one.
 - **JavaScript required** to decrypt.
 - **Metadata leakage**: an observer with database access learns when secrets
   were created, when they expire, and roughly how large the plaintext was.

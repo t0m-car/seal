@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// End-to-end checks against a running seal (wrangler dev or production).
+// End-to-end checks against a running instance (wrangler dev or production).
 //
 //   node scripts/smoke.mjs [base-url] [--rate-limit]
 //
@@ -54,8 +54,8 @@ const api = (path, init = {}) =>
 const postJson = (path, body) =>
   api(path, { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
 
-async function page(path, { html = true } = {}) {
-  const res = await fetch(`${BASE}${path}`, { headers: UA });
+async function page(path, { html = true, headers = {} } = {}) {
+  const res = await fetch(`${BASE}${path}`, { headers: { ...UA, ...headers } });
   const body = await res.text();
   const csp = res.headers.get("content-security-policy") ?? "";
   const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
@@ -69,7 +69,7 @@ async function page(path, { html = true } = {}) {
 }
 
 // ---- pages
-for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
+for (const path of ["/", "/fr", "/s/abcdefghijk", "/docs", "/security"]) {
   const { res, nonce, scripts, unsigned } = await page(path);
   check(`page ${path} -> 200 html`, res.status === 200 && res.headers.get("content-type")?.startsWith("text/html"), `${res.status}`);
   check(`page ${path} csp nonce on all ${scripts.length} scripts`, Boolean(nonce) && scripts.length > 0 && unsigned.length === 0, unsigned[0]);
@@ -81,7 +81,19 @@ for (const path of ["/", "/s/abcdefghijk", "/docs", "/security"]) {
   const b = await page("/");
   check("nonce changes per request", a.nonce !== b.nonce);
   const reveal = await page("/s/abcdefghijk");
-  check("reveal page is the reveal UI", reveal.body.includes("sealed secret"));
+  check("reveal page is the reveal UI", reveal.body.includes("Loading the message"));
+  for (const [name, headers, lang] of [
+    ["no preference", {}, "en"],
+    ["French browser", { "accept-language": "fr-BE,fr;q=0.9,en;q=0.8" }, "fr"],
+    ["Dutch then French browser", { "accept-language": "nl-BE,nl;q=0.9,fr;q=0.7,en;q=0.5" }, "fr"],
+    ["French browser, English chosen", { "accept-language": "fr", cookie: "a=b; lang=en" }, "en"],
+  ]) {
+    const words = { en: ["Send a message", "Loading the message"], fr: ["Envoyez un message", "Chargement du message"] }[lang];
+    for (const [i, path] of ["/", "/s/abcdefghijk"].entries()) {
+      const { body } = await page(path, { headers });
+      check(`${path} for ${name} -> ${lang}`, body.includes(`<html lang="${lang}"`) && body.includes(words[i]));
+    }
+  }
   const segment = await page("/s/__next.s.txt", { html: false });
   check("/s segment file is not the reveal page", !segment.body.includes("<html"), `${segment.res.status}`);
   const missing = await page("/does-not-exist");

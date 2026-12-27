@@ -47,9 +47,10 @@ node public/examples/seal.mjs open "<link>"          # prints the secret
 
 ## Stack
 
-- Next.js 16 static export (App Router), TypeScript, Tailwind v4, shadcn/ui
+- Next.js 16 static export (App Router), TypeScript, Tailwind v4
 - One Cloudflare Worker (`worker/`) serves the pages and the API, sets the
-  security headers and a per-request CSP nonce
+  security headers and a per-request CSP nonce, and picks French or English
+  (`lang` cookie, then `Accept-Language`)
 - Cloudflare D1 (SQLite) for the ciphertexts, an hourly Cron Trigger purges
   expired ones, the Workers rate limiting binding limits each IP
 - Web Crypto API (AES-256-GCM, PBKDF2-SHA256 for passphrases)
