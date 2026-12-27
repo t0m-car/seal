@@ -35,7 +35,7 @@ export function withSecurityHeaders(
 // The build output is static, so every <script> in it is ours: each one gets
 // this response's nonce, and 'strict-dynamic' trusts what they load. Script
 // preloads need it too, or the browser blocks them before the real load.
-export function serveAsset(response: Response): Response {
+export function serveAsset(response: Response, lang: string): Response {
   const type = response.headers.get("content-type") ?? "";
   if (!type.startsWith("text/html")) return withSecurityHeaders(response);
 
@@ -48,6 +48,11 @@ export function serveAsset(response: Response): Response {
     },
   };
   const rewritten = new HTMLRewriter()
+    .on("html", {
+      element(el) {
+        el.setAttribute("lang", lang);
+      },
+    })
     .on("script", sign)
     .on('link[rel="preload"][as="script"]', sign)
     .on('link[rel="modulepreload"]', sign)

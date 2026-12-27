@@ -4,7 +4,7 @@ import { getSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-static";
 
-const ROUTES = ["/", "/docs", "/security"];
+const ROUTES = ["/", "/fr", "/docs", "/security"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const site = getSiteUrl().replace(/\/$/, "");

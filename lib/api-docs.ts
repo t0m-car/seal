@@ -10,7 +10,7 @@ export function readExample(file: "seal.mjs" | "seal.py"): string {
 
 export function llmsTxt(): string {
   const site = getSiteUrl();
-  return `# seal
+  return `# One-time secret
 
 > Zero-knowledge one-time secrets. You encrypt on your side, the server only stores ciphertext, and the link (key after "#") opens a limited number of times before the secret is deleted.
 
@@ -24,7 +24,7 @@ Base URL: ${site}
     node seal.mjs open "<link>"           ->  prints the secret
     options: create [--hours 24] [--openings 1] [--passphrase pw], open [--passphrase pw] (needed when the link ends with ".p")
   - Python 3.9+ (pip install cryptography): ${site}/examples/seal.py (same commands)
-  - Both talk to https://ots.nodeo.be. Set SEAL_URL only to use another seal server.
+  - Both talk to https://ots.nodeo.be. Set SEAL_URL only to use another server.
 - Never send the plaintext or the key to the API. Encrypt locally, send only iv + ciphertext.
 - To keep the secret out of the conversation, read it from a file or the clipboard: pbpaste | node seal.mjs create
 - Give the user the full link, including everything after "#".

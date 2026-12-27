@@ -1,8 +1,9 @@
 import { handleApi } from "./api";
 import { purgeExpired } from "./db";
 import { serveAsset, withSecurityHeaders } from "./html";
+import { preferredLang } from "./lang";
 
-// Every reveal link (/s/<id>) is served by the single static /s page; the page
+// Every reveal link (/s/<id>) is served by one static page (/s or /fr/s); it
 // reads the id from the path and the key from the fragment. Next's own segment
 // files (/s/__next.*) stay plain assets.
 const REVEAL_PATH = /^\/s\/(?!__next\.)[^/]+\/?$/;
@@ -24,7 +25,17 @@ export default {
       );
     }
 
-    const target = REVEAL_PATH.test(url.pathname) ? new URL("/s", url) : url;
+    // The home and reveal pages exist in both languages behind one URL, so a
+    // shared link opens in the recipient's language.
+    let target = url;
+    let lang = /^\/fr\/?$/.test(url.pathname) ? "fr" : "en";
+    const reveal = REVEAL_PATH.test(url.pathname);
+    if (reveal || url.pathname === "/") {
+      lang = preferredLang(request.headers);
+      const page = `${lang === "fr" ? "/fr" : ""}${reveal ? "/s" : ""}`;
+      target = new URL(page || "/", url);
+    }
+
     // No conditional requests: a 304 would reuse cached HTML whose nonce no
     // longer matches the new Content-Security-Policy header.
     const headers = new Headers(request.headers);
@@ -33,7 +44,7 @@ export default {
     const response = await env.ASSETS.fetch(
       new Request(target, { method: request.method, headers }),
     );
-    return serveAsset(response);
+    return serveAsset(response, lang);
   },
 
   async scheduled(_controller, env, ctx): Promise<void> {
