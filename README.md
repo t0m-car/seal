@@ -52,7 +52,7 @@ node public/examples/seal.mjs open "<link>"          # prints the secret
   security headers and a per-request CSP nonce, and picks French or English
   (`lang` cookie, then `Accept-Language`)
 - Cloudflare D1 (SQLite) for the ciphertexts, an hourly Cron Trigger purges
-  expired ones, the Workers rate limiting binding limits each IP
+  expired ones, the Workers rate limiting binding limits each client
 - Web Crypto API (AES-256-GCM, PBKDF2-SHA256 for passphrases)
 
 ## Run locally
@@ -94,7 +94,7 @@ metadata and docs at build time. Custom domains are the `routes` of
 - **Configurable openings:** 1 to 10 reads before the secret self-destructs
 - **Atomic decrement:** one SQL statement checks, decrements and reads
 - **Auto cleanup:** hourly purge of expired records
-- **Rate limit:** 20 API requests per minute per IP
+- **Rate limit:** 20 API requests per minute per IPv4 address or IPv6 /64
 
 ## Contributing
 

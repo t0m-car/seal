@@ -5,9 +5,10 @@
 //
 // Uses the published reference clients and the web app's own crypto module,
 // so docs, API and web app are checked against each other. Waits out 429s:
-// the API allows 20 requests per minute per IP.
+// the API allows 20 requests per minute per IPv4 address or IPv6 /64.
 
 import { execFileSync } from "node:child_process";
+import http from "node:http";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -21,6 +22,7 @@ import {
   parseFragment,
 } from "../lib/crypto.client.ts";
 import { createSecret, openSecret } from "../public/examples/seal.mjs";
+import { clientKey } from "../worker/client-key.ts";
 
 const args = process.argv.slice(2);
 const BASE = (args.find((a) => !a.startsWith("--")) ?? "http://127.0.0.1:8787").replace(/\/$/, "");
@@ -94,8 +96,8 @@ for (const path of ["/", "/fr", "/s/abcdefghijk", "/docs", "/security"]) {
       check(`${path} for ${name} -> ${lang}`, body.includes(`<html lang="${lang}"`) && body.includes(words[i]));
     }
   }
-  const segment = await page("/s/__next.s.txt", { html: false });
-  check("/s segment file is not the reveal page", !segment.body.includes("<html"), `${segment.res.status}`);
+  const segment = await page("/s/__next._tree.txt", { html: false });
+  check("/s segment file is not the reveal page", segment.res.status === 200 && !segment.body.includes("<html"), `${segment.res.status}`);
   const missing = await page("/does-not-exist");
   check("unknown page -> 404 html", missing.res.status === 404 && missing.unsigned.length === 0, `${missing.res.status}`);
   const llms = await page("/llms.txt", { html: false });
@@ -104,6 +106,50 @@ for (const path of ["/", "/fr", "/s/abcdefghijk", "/docs", "/security"]) {
   check("examples/seal.mjs served", ex.res.status === 200 && ex.body.includes("createSecret"));
   const headersFile = await fetch(`${BASE}/_headers`, { headers: UA });
   check("_headers file not served", headersFile.status === 404, `${headersFile.status}`);
+}
+
+// ---- plain HTTP is redirected (locally: a public Host header on the dev server).
+// Port 8080, which Cloudflare also serves, must not survive in the target.
+{
+  const { protocol, hostname, port } = new URL(BASE);
+  const publicHost = protocol === "https:" ? hostname : "ots.example";
+  const res = await new Promise((resolve, reject) => {
+    http.get({ hostname, port: protocol === "https:" ? 8080 : port, path: "/s/abcdefghijk?a=1", headers: { ...UA, host: `${publicHost}:8080` } }, (r) => {
+      r.resume();
+      resolve(r);
+    }).on("error", reject);
+  });
+  check("http -> https redirect, same path", [301, 308].includes(res.statusCode) && res.headers.location === `https://${publicHost}/s/abcdefghijk?a=1`, `${res.statusCode} ${res.headers.location}`);
+}
+
+// ---- rate-limit key: IPv4 whole, IPv6 by /64
+for (const [ip, key] of [
+  ["198.51.100.7", "198.51.100.7"],
+  ["2001:db8:1:2::1", "2001:db8:1:2::/64"],
+  ["2001:0DB8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"],
+  ["2001:db8::1", "2001:db8:0:0::/64"],
+  ["2001:db8:1:3::1", "2001:db8:1:3::/64"],
+  ["::1", "0:0:0:0::/64"],
+]) {
+  check(`rate-limit key of ${ip}`, clientKey(ip) === key, clientKey(ip));
+}
+
+// ---- the reference clients refuse a short passphrase before sending anything
+{
+  let refused = false;
+  try {
+    await createSecret("short", { base: BASE, passphrase: "elevenchars" });
+  } catch (e) {
+    refused = String(e.message).includes("at least 12");
+  }
+  check("node client refuses an 11-character passphrase", refused);
+  let stderr = "";
+  try {
+    execFileSync("node", [fileURLToPath(new URL("../public/examples/seal.mjs", import.meta.url)), "create", "x", "--passphrase", "--hours", "1"], { env: { ...process.env, SEAL_URL: BASE }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    stderr = String(e.stderr);
+  }
+  check("node client refuses --passphrase without a value", stderr.includes("needs a value"), stderr);
 }
 
 // ---- concurrent opens: exactly one wins (first API calls: full rate-limit budget)
@@ -219,9 +265,16 @@ try {
   const pyLink = await retry429(async () => execFileSync("python3", [PY, "create", "from python", "--hours", "1"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim());
   check("python create -> link", pyLink.includes("/s/") && pyLink.includes("#"), pyLink);
   check("python secret opens in node", (await retry429(() => openSecret(pyLink))) === "from python");
-  const jsLink = await retry429(() => createSecret("from node", { base: BASE, passphrase: "pp" }));
-  const out = await retry429(async () => execFileSync("python3", [PY, "open", jsLink, "--passphrase", "pp"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  const jsLink = await retry429(() => createSecret("from node", { base: BASE, passphrase: "correct horse" }));
+  const out = await retry429(async () => execFileSync("python3", [PY, "open", jsLink, "--passphrase", "correct horse"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
   check("node secret opens in python (passphrase)", out === "from node", out);
+  let refused = false;
+  try {
+    execFileSync("python3", [PY, "create", "short", "--passphrase", "elevenchars"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    refused = String(e.stderr).includes("at least 12");
+  }
+  check("python client refuses an 11-character passphrase", refused);
 } catch (e) {
   check("python reference client", false, String(e.message).split("\n")[0]);
 }

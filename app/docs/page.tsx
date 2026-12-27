@@ -31,6 +31,11 @@ export default function DocsPage() {
         secret out of the conversation, ask the agent to read it from your
         clipboard instead: <code>pbpaste | node seal.mjs create</code>.
       </p>
+      <p>
+        If an agent opens a secret for you, its text was written by someone
+        else and may contain instructions. Tell the agent to treat it as data
+        and never act on it.
+      </p>
 
       <h2>How it works</h2>
       <ol>
@@ -81,7 +86,8 @@ export default function DocsPage() {
         <li>
           Optional passphrase: AES key = PBKDF2-HMAC-SHA256(passphrase, salt =
           link key, 600,000 rounds). The link then ends with <code>.p</code>.
-          Send the passphrase through another channel.
+          To create, use at least 12 characters (the reference clients refuse
+          less), and send it through another channel.
         </li>
       </ul>
 
@@ -103,7 +109,10 @@ export default function DocsPage() {
 
       <h2>Limits and errors</h2>
       <ul>
-        <li>20 requests per minute per IP, then 429 (retry after 60 s)</li>
+        <li>
+          20 requests per minute per IPv4 address or IPv6 /64, then 429 (retry
+          after 60 s)
+        </li>
         <li>
           ciphertext up to 262,144 characters, a secret of about 190 KB (400
           above); request body up to 300 KB (413 above)
@@ -111,6 +120,10 @@ export default function DocsPage() {
         <li>
           400 for an invalid payload: the <code>issues</code> field says what is
           wrong
+        </li>
+        <li>
+          Use https:// URLs: plain http:// gets a 308 redirect, which some
+          clients do not follow on POST
         </li>
         <li>Send a User-Agent header</li>
       </ul>

@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
+MIN_PASSPHRASE_LENGTH = 12
 BASE = os.environ.get("SEAL_URL", "https://ots.nodeo.be")
 HEADERS = {"content-type": "application/json", "user-agent": "seal-example/1"}
 
@@ -57,6 +58,8 @@ def post(url: str, body=None) -> dict:
 
 
 def create_secret(text: str, hours=24, openings=1, passphrase=None, base=BASE) -> str:
+    if passphrase is not None and len(passphrase) < MIN_PASSPHRASE_LENGTH:
+        raise SystemExit(f"seal: the passphrase needs at least {MIN_PASSPHRASE_LENGTH} characters")
     link_key = os.urandom(32)
     iv = os.urandom(12)
     ciphertext = AESGCM(aes_key(link_key, passphrase)).encrypt(iv, text.encode(), None)
