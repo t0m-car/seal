@@ -145,7 +145,7 @@ for (const [ip, key] of [
   check("node client refuses an 11-character passphrase", refused);
   let stderr = "";
   try {
-    execFileSync("node", [fileURLToPath(new URL("../public/examples/seal.mjs", import.meta.url)), "create", "x", "--passphrase"], { env: { ...process.env, SEAL_URL: BASE }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync("node", [fileURLToPath(new URL("../public/examples/seal.mjs", import.meta.url)), "create", "x", "--passphrase", "--hours", "1"], { env: { ...process.env, SEAL_URL: BASE }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) {
     stderr = String(e.stderr);
   }
